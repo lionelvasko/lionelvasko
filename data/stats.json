@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-24T07:29:39.118Z",
+  "user": {
+    "login": "lionelvasko",
+    "publicRepos": 2,
+    "followers": 5
+  },
+  "flagship": {
+    "name": "AntigravityHUD",
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 5,
+    "downloads": 2,
+    "latestTag": "v1.1.0",
+    "license": "MIT",
+    "ciStatus": "passing",
+    "pushedAt": "2026-12-23T08:45:43Z"
+  },
+  "week": {
+    "from": "2026-12-18",
+    "to": "2026-12-24",
+    "commits": 14,
+    "prsMerged": 5,
+    "releases": 1,
+    "issuesClosed": 0
+  }
+}
