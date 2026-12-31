@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T11:57:39.736Z",
+  "generatedAt": "2026-12-31T12:26:14.906Z",
   "user": {
     "login": "lionelvasko",
     "publicRepos": 2,
@@ -10,15 +10,15 @@
     "stars": 0,
     "forks": 0,
     "openIssues": 5,
-    "downloads": 16,
+    "downloads": 17,
     "latestTag": "v1.2.0",
     "license": "MIT",
     "ciStatus": "passing",
     "pushedAt": "2026-12-29T08:14:01Z"
   },
   "week": {
-    "from": "2026-12-24",
-    "to": "2026-12-30",
+    "from": "2026-12-25",
+    "to": "2026-12-31",
     "commits": 4,
     "prsMerged": 2,
     "releases": 1,
