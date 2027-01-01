@@ -37,13 +37,13 @@ jobs:
       - name: Check deterministic SVG generation (offline drift check)
         run: |
           node scripts/generate.mjs --offline
-          git diff --exit-code assets/
+          git diff --exit-code assets/ README.md
 
       - name: Validate SVGs, README links, stats schema, and secrets
         run: node scripts/validate.mjs
 
       - name: Strict XML check for all SVGs
-        run: python3 -c "import glob, xml.etree.ElementTree as ET; svgs = sorted(glob.glob('assets/*.svg')); assert len(svgs) == 16; [ET.parse(p) for p in svgs]; print('XML OK:', len(svgs))"
+        run: python3 -c "import glob, xml.etree.ElementTree as ET; svgs = sorted(glob.glob('assets/*.svg')); assert len(svgs) == 18; [ET.parse(p) for p in svgs]; print('XML OK:', len(svgs))"
 
   links:
     runs-on: ubuntu-latest

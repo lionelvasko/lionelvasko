@@ -2,7 +2,9 @@ name: Refresh Profile SVGs
 
 on:
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 */6 * * *'
+  repository_dispatch:
+    types: [refresh-profile]
   workflow_dispatch:
 
 permissions:
@@ -35,15 +37,15 @@ jobs:
       - name: Validate generated SVGs and metadata
         run: |
           node scripts/validate.mjs
-          python3 -c "import glob, xml.etree.ElementTree as ET; svgs = sorted(glob.glob('assets/*.svg')); assert len(svgs) == 16; [ET.parse(p) for p in svgs]"
+          python3 -c "import glob, xml.etree.ElementTree as ET; svgs = sorted(glob.glob('assets/*.svg')); assert len(svgs) == 18; [ET.parse(p) for p in svgs]"
 
       - name: Commit updated SVGs if changed
         run: |
-          if [ -n "$(git status --porcelain assets data)" ]; then
+          if [ -n "$(git status --porcelain assets data README.md)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add assets data
-            git commit -m "chore: refresh profile SVG stats [skip ci]"
+            git add assets data README.md
+            git commit -m "chore: refresh dynamic profile stats & releases [skip ci]"
             git push
           else
             echo "No changes to commit."
