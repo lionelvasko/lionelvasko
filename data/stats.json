@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T12:26:14.906Z",
+  "generatedAt": "2027-01-01T12:54:33.845Z",
   "user": {
     "login": "lionelvasko",
     "publicRepos": 2,
@@ -17,8 +17,8 @@
     "pushedAt": "2026-12-29T08:14:01Z"
   },
   "week": {
-    "from": "2026-12-25",
-    "to": "2026-12-31",
+    "from": "2026-12-26",
+    "to": "2027-01-01",
     "commits": 4,
     "prsMerged": 2,
     "releases": 1,
