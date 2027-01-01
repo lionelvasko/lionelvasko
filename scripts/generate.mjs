@@ -42,10 +42,6 @@ const THEMES = {
     dotClose: '#ff5f56',
     dotMin: '#ffbd2e',
     dotMax: '#27c93f',
-    paper: '#ebe7dc',
-    paperStroke: '#30363d',
-    ink: '#22201c',
-    inkSoft: '#625d52',
     keyBlue: '#79c0ff',
     strGreen: '#7ee787',
     punct: '#8b949e',
@@ -75,10 +71,6 @@ const THEMES = {
     dotClose: '#ff5f56',
     dotMin: '#ffbd2e',
     dotMax: '#27c93f',
-    paper: '#fffdf7',
-    paperStroke: '#d8d3c4',
-    ink: '#22201c',
-    inkSoft: '#666156',
     keyBlue: '#0550ae',
     strGreen: '#116329',
     punct: '#656d76',
@@ -100,16 +92,6 @@ function fmtNum(n) {
   return String(v);
 }
 
-function fmtDate(iso) {
-  if (!iso) return '?';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '?';
-  const dd = String(d.getUTCDate()).padStart(2, '0');
-  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const yyyy = d.getUTCFullYear();
-  return `${dd}.${mm}.${yyyy}`;
-}
-
 async function ghGet(url) {
   const headers = {
     Accept: 'application/vnd.github+json',
@@ -126,10 +108,11 @@ async function ghGet(url) {
 
 function fallbackData() {
   if (fs.existsSync(DATA_FILE)) {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    delete parsed.week;
+    return parsed;
   }
   const now = new Date();
-  const weekAgo = new Date(now.getTime() - 6 * 86400_000);
   return {
     generatedAt: now.toISOString(),
     user: { login: USER, publicRepos: 2, followers: 5 },
@@ -138,19 +121,11 @@ function fallbackData() {
       stars: 0,
       forks: 0,
       openIssues: 0,
-      downloads: 2,
-      latestTag: 'v1.1.0',
+      downloads: 17,
+      latestTag: 'v1.2.0',
       license: 'MIT',
       ciStatus: 'passing',
       pushedAt: now.toISOString(),
-    },
-    week: {
-      from: weekAgo.toISOString().slice(0, 10),
-      to: now.toISOString().slice(0, 10),
-      commits: 0,
-      prsMerged: 0,
-      releases: 1,
-      issuesClosed: 0,
     },
   };
 }
@@ -163,30 +138,22 @@ async function collect() {
 
   const base = fallbackData();
   const now = new Date();
-  const weekAgo = new Date(now.getTime() - 7 * 86400_000);
-  const weekStart = new Date(now.getTime() - 6 * 86400_000);
 
   try {
-    const [user, repo, release, runs, commits, prs] = await Promise.all([
+    const [user, repo, release, runs, allReleases] = await Promise.all([
       ghGet(`https://api.github.com/users/${USER}`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/releases/latest`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/actions/workflows/ci.yml/runs?branch=main&per_page=1`),
-      ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/commits?since=${encodeURIComponent(weekAgo.toISOString())}&per_page=100`),
-      ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/pulls?state=closed&per_page=50`),
+      ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/releases?per_page=30`),
     ]);
 
-    const allReleases = await ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/releases?per_page=30`);
-
     let downloads = 0;
-    let releasesThisWeek = 0;
     if (Array.isArray(allReleases)) {
       for (const rel of allReleases) {
         if (Array.isArray(rel.assets)) {
           for (const a of rel.assets) downloads += Number(a.download_count || 0);
         }
-        const pub = rel.published_at ? new Date(rel.published_at) : null;
-        if (pub && pub >= weekAgo) releasesThisWeek += 1;
       }
     } else if (release && Array.isArray(release.assets)) {
       for (const a of release.assets) downloads += Number(a.download_count || 0);
@@ -196,29 +163,6 @@ async function collect() {
     const ciStatus = latestRun?.conclusion === 'success'
       ? 'passing'
       : latestRun?.conclusion || 'pending';
-
-    let commitsThisWeek = 0;
-    if (Array.isArray(commits)) {
-      commitsThisWeek = commits.filter((c) => {
-        const login = c?.author?.login || '';
-        return login.toLowerCase() !== 'dependabot[bot]';
-      }).length;
-    }
-
-    let prsMergedThisWeek = 0;
-    if (Array.isArray(prs)) {
-      prsMergedThisWeek = prs.filter((p) => {
-        if (!p.merged_at) return false;
-        return new Date(p.merged_at) >= weekAgo;
-      }).length;
-    }
-
-    // Count closed public issues (excluding PRs)
-    const closedIssues = await ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/issues?state=closed&since=${encodeURIComponent(weekAgo.toISOString())}&per_page=50`);
-    let issuesClosedThisWeek = 0;
-    if (Array.isArray(closedIssues)) {
-      issuesClosedThisWeek = closedIssues.filter((i) => !i.pull_request).length;
-    }
 
     return {
       generatedAt: now.toISOString(),
@@ -238,14 +182,6 @@ async function collect() {
         ciStatus,
         pushedAt: repo?.pushed_at || base.flagship.pushedAt,
       },
-      week: {
-        from: weekStart.toISOString().slice(0, 10),
-        to: now.toISOString().slice(0, 10),
-        commits: commitsThisWeek,
-        prsMerged: prsMergedThisWeek,
-        releases: releasesThisWeek,
-        issuesClosed: issuesClosedThisWeek,
-      },
     };
   } catch (err) {
     console.warn('[warn] Falling back to cached stats:', err.message);
@@ -262,7 +198,7 @@ function svgOpen(w, h, label, extraCss = '') {
 function terminal(data, th) {
   const W = 1000;
   const H = 312;
-  const tag = data.flagship.latestTag || 'v1.1.0';
+  const tag = data.flagship.latestTag || 'v1.2.0';
   let s = svgOpen(W, H, 'Terminal: whoami prints Lionel Vasko, developer and homelab tinkerer in Hungary');
 
   s += `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="14" fill="${th.card}" stroke="${th.border}"/>`;
@@ -329,7 +265,7 @@ function flagshipCard(data, th) {
   s += `<rect x="252" y="34" width="84" height="24" rx="12" fill="${th.greenBg}" stroke="${th.green}" stroke-opacity="0.35"/>`;
   s += `<text class="m" x="294" y="50" text-anchor="middle" font-size="11" font-weight="700" fill="${th.green}">PUBLIC</text>`;
 
-  s += `<text class="s" x="30" y="84" font-size="13.5" fill="${th.muted}">Native Windows 11 quota, trend &amp; live API pricing suite — .NET 11 · WinUI 3 (Mica Alt) · Win+W</text>`;
+  s += `<text class="s" x="30" y="84" font-size="13.5" fill="${th.muted}">Native Windows 11 quota, trend &amp; live pricing suite — .NET 11 · WinUI 3 · Win+W · EN/HU/DE</text>`;
   s += `<text class="m" x="30" y="109" font-size="12" fill="${th.blue}">github.com/${USER}/${FLAGSHIP}</text>`;
 
   // Mini radial gauges on the right (signature nod to Antigravity HUD UI)
@@ -344,7 +280,7 @@ function flagshipCard(data, th) {
 
   // Stats strip (5 columns)
   const cols = [
-    { label: 'LATEST RELEASE', value: f.latestTag || 'v1.1.0', color: th.purple, size: 21 },
+    { label: 'LATEST RELEASE', value: f.latestTag || 'v1.2.0', color: th.purple, size: 21 },
     { label: 'GITHUB STARS', value: fmtNum(f.stars), color: th.text, size: 21 },
     { label: 'RELEASE DOWNLOADS', value: fmtNum(f.downloads), color: th.text, size: 21 },
     { label: 'TRAY IDLE RAM', value: '~26 MB', color: th.green, size: 21 },
@@ -438,44 +374,47 @@ function rack(th) {
 
 // ---------------------------------------------------------------- 4. 2x2 Project & Focus Tiles
 
-const TILES = [
-  {
-    id: 'desktop',
-    badge: 'PUBLIC REPO',
-    badgeKind: 'green',
-    title: 'Antigravity HUD',
-    line1: 'WinUI 3 + Mica Alt Windows 11 desktop suite',
-    line2: 'with 4 vector charts, live pricing & Win+W widget.',
-    foot: 'C# · .NET 11 · MIT ↗',
-  },
-  {
-    id: 'installer',
-    badge: 'RELEASE',
-    badgeKind: 'blue',
-    title: 'Tray & Modular Setup',
-    line1: '~26 MB WPF acrylic flyout (Win+Alt+A) and',
-    line2: 'Fluent 2 Setup.exe with SHA-256 auto-update.',
-    foot: 'latest installer · GitHub Packages ↗',
-  },
-  {
-    id: 'homelab',
-    badge: 'PRIVATE',
-    badgeKind: 'amber',
-    title: 'Proxmox Home Server',
-    line1: 'Self-hosted virtualization box at home running',
-    line2: 'container stacks, local tools & daily lab setups.',
-    foot: 'proxmox · docker · linux',
-  },
-  {
-    id: 'systems',
-    badge: 'PRIVATE',
-    badgeKind: 'purple',
-    title: 'Cloud & Automation',
-    line1: 'Distributed application engineering, Python',
-    line2: 'scripting, CI/CD pipelines & workflow automation.',
-    foot: 'devops · distributed systems · workflows',
-  },
-];
+function getTiles(data) {
+  const tag = data.flagship?.latestTag || 'v1.2.0';
+  return [
+    {
+      id: 'desktop',
+      badge: 'PUBLIC REPO',
+      badgeKind: 'green',
+      title: 'Antigravity HUD',
+      line1: 'WinUI 3 + Mica Alt dashboard (6 pages, 4 charts),',
+      line2: 'live pricing, Fluent Win+W widget & EN/HU/DE UI.',
+      foot: 'C# · .NET 11 · EN/HU/DE · MIT ↗',
+    },
+    {
+      id: 'installer',
+      badge: 'RELEASE',
+      badgeKind: 'blue',
+      title: 'Tray & Modular Setup',
+      line1: '~26 MB Fluent 2 tray (Win+Alt+A, selectable ring)',
+      line2: '& modular Setup.exe with SHA-256 auto-update.',
+      foot: `${tag} installer · GitHub Packages ↗`,
+    },
+    {
+      id: 'homelab',
+      badge: 'PRIVATE',
+      badgeKind: 'amber',
+      title: 'Proxmox Home Server',
+      line1: 'Self-hosted virtualization box at home running',
+      line2: 'container stacks, local tools & daily lab setups.',
+      foot: 'proxmox · docker · linux',
+    },
+    {
+      id: 'systems',
+      badge: 'PRIVATE',
+      badgeKind: 'purple',
+      title: 'Cloud & Automation',
+      line1: 'Distributed application engineering, Python',
+      line2: 'scripting, CI/CD pipelines & workflow automation.',
+      foot: 'devops · distributed systems · workflows',
+    },
+  ];
+}
 
 function tile(t, th) {
   const W = 490;
@@ -548,75 +487,6 @@ function stack(th) {
   return s + '</svg>';
 }
 
-// ---------------------------------------------------------------- 6. Weekly Activity Receipt
-
-function receipt(data, th) {
-  const w = data.week || {};
-  const f = data.flagship || {};
-  const W = 460;
-  const COLS = 44;
-  const FS = 13;
-  const LH = 21;
-  const pad = (l, r) => l + ' '.repeat(Math.max(1, COLS - l.length - r.length)) + r;
-  const center = (t) => ' '.repeat(Math.max(0, Math.floor((COLS - t.length) / 2))) + t;
-  const rule = '-'.repeat(COLS);
-
-  const lines = [
-    ['b', center("LIONEL'S HUD & LAB")],
-    ['s', center('Hungary · public activity only')],
-    ['s', center(`${fmtDate(w.from)} - ${fmtDate(w.to)}`)],
-    ['', rule],
-    ['s', pad('METRIC', 'COUNT')],
-    ['', pad('PUBLIC COMMITS (7D)', String(w.commits ?? 0))],
-    ['', pad('PRS MERGED (7D)', String(w.prsMerged ?? 0))],
-    ['', pad('RELEASES SHIPPED (7D)', String(w.releases ?? 0))],
-    ['', pad('ISSUES CLOSED (7D)', String(w.issuesClosed ?? 0))],
-    ['', pad('LATEST RELEASE', String(f.latestTag || 'v1.1.0'))],
-    ['', pad('RELEASE DOWNLOADS', fmtNum(f.downloads ?? 0))],
-    ['', pad('PUBLIC REPOS', String(data.user?.publicRepos ?? 2))],
-    ['', rule],
-    ['', pad('TELEMETRY SENT', '0.00 B')],
-    ['', pad('ADS / PAYWALLS', '0.00')],
-    ['', pad('PRIVATE REPOS LISTED', '0')],
-    ['', rule],
-    ['b', pad('SUBSCRIPTION', 'FREE (MIT)')],
-    ['s', pad('POWERED BY', 'COFFEE + .NET 11')],
-    ['', ''],
-    ['s', center('local-first. homelab-friendly.')],
-    ['s', center('thanks for stopping by!')],
-  ];
-
-  const top = 32;
-  const H = top + lines.length * LH + 88;
-  const x0 = 38;
-
-  let s = svgOpen(W, H, `This week on GitHub (public only): ${w.commits ?? 0} commits, ${w.prsMerged ?? 0} PRs merged, ${w.releases ?? 0} releases shipped.`);
-  const pts = [];
-  for (let x = 0; x <= W; x += 12) pts.push([x, 7], [Math.min(x + 6, W), 0]);
-  for (let x = W; x >= 0; x -= 12) pts.push([x, H - 7], [Math.max(x - 6, 0), H]);
-  const shape = 'M' + pts.map(([px, py]) => `${px} ${py}`).join('L') + 'Z';
-
-  s += `<path d="${shape}" fill="${th.paper}" stroke="${th.paperStroke}"/>`;
-  lines.forEach(([kind, text], i) => {
-    const fill = kind === 's' ? th.inkSoft : th.ink;
-    const fw = kind === 'b' ? ' font-weight="700"' : '';
-    s += `<text class="m" x="${x0}" y="${top + 16 + i * LH}" xml:space="preserve" font-size="${FS}" fill="${fill}"${fw}>${esc(text)}</text>`;
-  });
-
-  // Deterministic barcode from public stats
-  let bx = x0 + 36;
-  const by = top + lines.length * LH + 12;
-  let seed = ((w.commits || 3) * 31 + (w.prsMerged || 1) * 17 + (f.downloads || 2) * 13) | 0;
-  while (bx < W - x0 - 36) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    const bw = 1 + (seed % 3);
-    s += `<rect x="${bx}" y="${by}" width="${bw}" height="34" fill="${th.ink}"/>`;
-    bx += bw + 2 + ((seed >> 4) % 3);
-  }
-  s += `<text class="m" x="${W / 2}" y="${by + 52}" text-anchor="middle" font-size="10.5" fill="${th.inkSoft}">github.com/${USER}  ·  #${(w.to || '').replace(/-/g, '')}</text>`;
-  return s + '</svg>';
-}
-
 // ---------------------------------------------------------------- Main
 
 function write(name, content) {
@@ -624,6 +494,7 @@ function write(name, content) {
 }
 
 const data = await collect();
+const tiles = getTiles(data);
 fs.mkdirSync(ASSETS, { recursive: true });
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -632,14 +503,13 @@ for (const mode of ['dark', 'light']) {
   write(`terminal-${mode}.svg`, terminal(data, th));
   write(`antigravityhud-${mode}.svg`, flagshipCard(data, th));
   write(`homelab-${mode}.svg`, rack(th));
-  for (const t of TILES) {
+  for (const t of tiles) {
     write(`tile-${t.id}-${mode}.svg`, tile(t, th));
   }
   write(`stack-${mode}.svg`, stack(th));
-  write(`receipt-${mode}.svg`, receipt(data, th));
 }
 
 if (!OFFLINE) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
-console.log('[done] generated 18 SVGs in assets/');
+console.log('[done] generated 16 SVGs in assets/');

@@ -18,7 +18,7 @@ Right now my main public project is **[Antigravity HUD](https://github.com/lione
   </picture>
 </a>
 
-Checking AI quotas and model prices shouldn't mean opening a browser tab or poking around in a terminal mid-sprint. So I built **Antigravity HUD** on a single shared **`.NET 11`** core across three native Windows 11 surfaces: a lightweight **~26 MB Fluent 2 tray flyout** (`Win + Alt + A`), a **WinUI 3 Mica Alt** dashboard with 4 vector charts, and a native **`Win + W` Widget** (Adaptive Cards 1.5) — packaged in a modular Fluent 2 installer with modify/uninstall and SHA-256 auto-updates. Zero telemetry, MIT licensed.
+Checking AI quotas and model prices shouldn't mean opening a browser tab or poking around in a terminal mid-sprint. So I built **Antigravity HUD** on a single shared **`.NET 11`** core across three native Windows 11 surfaces: a lightweight **~26 MB Fluent 2 tray flyout** (`Win + Alt + A`) with selectable ring metrics, a **WinUI 3 Mica Alt** dashboard (6 pages, 4 vector charts), and a redesigned Fluent **`Win + W` Widget** (Adaptive Cards 1.5) — with live **EN / HU / DE** localization and a modular Fluent 2 installer supporting modify/uninstall and SHA-256 auto-updates. Zero telemetry, MIT licensed.
 
 <br>
 
@@ -30,8 +30,8 @@ Checking AI quotas and model prices shouldn't mean opening a browser tab or poki
 ### Public work & what I tinker with
 
 <p>
-  <a href="https://github.com/lionelvasko/AntigravityHUD"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-desktop-dark.svg"><img alt="Antigravity HUD: WinUI 3 + Mica Alt desktop suite with 4 vector charts, live pricing & Win+W widget" src="assets/tile-desktop-light.svg" width="49%"></picture></a>
-  <a href="https://github.com/lionelvasko/AntigravityHUD/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-installer-dark.svg"><img alt="Tray & Modular Setup: ~26 MB WPF acrylic flyout, Fluent 2 Setup.exe & SHA-256 auto-update" src="assets/tile-installer-light.svg" width="49%"></picture></a>
+  <a href="https://github.com/lionelvasko/AntigravityHUD"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-desktop-dark.svg"><img alt="Antigravity HUD: WinUI 3 + Mica Alt dashboard (6 pages, 4 charts), live pricing, Fluent Win+W widget &amp; EN/HU/DE UI" src="assets/tile-desktop-light.svg" width="49%"></picture></a>
+  <a href="https://github.com/lionelvasko/AntigravityHUD/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-installer-dark.svg"><img alt="Tray &amp; Modular Setup: ~26 MB Fluent 2 tray (Win+Alt+A, selectable ring) &amp; modular Setup.exe with SHA-256 auto-update" src="assets/tile-installer-light.svg" width="49%"></picture></a>
 </p>
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-homelab-dark.svg"><img alt="Proxmox Home Server: self-hosted virtualization, container stacks & daily lab setups" src="assets/tile-homelab-light.svg" width="49%"></picture>
@@ -45,13 +45,6 @@ Checking AI quotas and model prices shouldn't mean opening a browser tab or poki
   <img alt="Tech stack: C#, .NET 11, WinUI 3, WPF / Fluent 2, PowerShell, GitHub Actions, Proxmox, Docker, Linux, Python, Distributed Apps, Automation" src="assets/stack-light.svg" width="100%">
 </picture>
 
-### My week, logged
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/receipt-dark.svg">
-    <img alt="Public weekly GitHub activity receipt" src="assets/receipt-light.svg" width="460">
-  </picture>
-</p>
+<br>
 
 <p align="center"><sub>Hungary &nbsp;·&nbsp; public projects only — private repos &amp; homelab details stay private &nbsp;·&nbsp; hand-rolled SVGs refreshed daily by <a href="scripts/generate.mjs">scripts/generate.mjs</a></sub></p>
