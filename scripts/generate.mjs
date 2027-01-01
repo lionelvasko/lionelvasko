@@ -510,6 +510,21 @@ for (const mode of ['dark', 'light']) {
 }
 
 if (!OFFLINE) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  let prev = null;
+  if (fs.existsSync(DATA_FILE)) {
+    try {
+      prev = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    } catch {
+      prev = null;
+    }
+  }
+  const nextMetrics = JSON.stringify({ user: data.user, flagship: data.flagship });
+  const prevMetrics = prev ? JSON.stringify({ user: prev.user, flagship: prev.flagship }) : null;
+  if (!prev || nextMetrics !== prevMetrics) {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
+    console.log('[info] stats changed; updated data/stats.json');
+  } else {
+    console.log('[info] stats unchanged; keeping existing data/stats.json');
+  }
 }
 console.log('[done] generated 16 SVGs in assets/');

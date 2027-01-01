@@ -1,0 +1,59 @@
+name: Validate Profile
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout profile repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Syntax check scripts
+        run: |
+          node --check scripts/generate.mjs
+          node --check scripts/validate.mjs
+
+      - name: Check deterministic SVG generation (offline drift check)
+        run: |
+          node scripts/generate.mjs --offline
+          git diff --exit-code assets/
+
+      - name: Validate SVGs, README links, stats schema, and secrets
+        run: node scripts/validate.mjs
+
+      - name: Strict XML check for all SVGs
+        run: python3 -c "import glob, xml.etree.ElementTree as ET; svgs = sorted(glob.glob('assets/*.svg')); assert len(svgs) == 16; [ET.parse(p) for p in svgs]; print('XML OK:', len(svgs))"
+
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout profile repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check external links in README.md
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --verbose --no-progress --max-retries 2 --retry-wait-time 2 README.md
+          fail: true
