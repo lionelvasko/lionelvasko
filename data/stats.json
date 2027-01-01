@@ -1,19 +1,98 @@
 {
-  "generatedAt": "2027-01-01T13:40:04.015Z",
+  "generatedAt": "2027-01-01T17:34:34.538Z",
   "user": {
     "login": "lionelvasko",
     "publicRepos": 2,
-    "followers": 5
+    "followers": 5,
+    "memberSince": "2022"
   },
   "flagship": {
     "name": "AntigravityHUD",
-    "stars": 0,
+    "stars": 1,
     "forks": 0,
-    "openIssues": 5,
-    "downloads": 17,
-    "latestTag": "v1.2.0",
+    "openIssues": 0,
+    "downloads": 43,
+    "latestTag": "v1.3.1",
     "license": "MIT",
     "ciStatus": "passing",
-    "pushedAt": "2026-12-29T08:14:01Z"
-  }
+    "pushedAt": "2027-01-01T15:27:06Z"
+  },
+  "activity": {
+    "totalStars": 1,
+    "publishedReleases": 5,
+    "commitsLast90d": 50,
+    "weeklyCommits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      17,
+      33
+    ],
+    "languages": [
+      {
+        "name": "C#",
+        "bytes": 593444,
+        "pct": 91.6
+      },
+      {
+        "name": "JavaScript",
+        "bytes": 31770,
+        "pct": 4.9
+      },
+      {
+        "name": "PowerShell",
+        "bytes": 22973,
+        "pct": 3.5
+      }
+    ]
+  },
+  "releases": [
+    {
+      "tag": "v1.3.1",
+      "name": "Antigravity HUD v1.3.1",
+      "date": "2027-01-01",
+      "url": "https://github.com/lionelvasko/AntigravityHUD/releases/tag/v1.3.1",
+      "downloads": 8,
+      "highlight": "fix(widget,installer): fix Win11 widget disappearing after update"
+    },
+    {
+      "tag": "v1.3.0",
+      "name": "Antigravity HUD v1.3.0",
+      "date": "2027-01-01",
+      "url": "https://github.com/lionelvasko/AntigravityHUD/releases/tag/v1.3.0",
+      "downloads": 8,
+      "highlight": "fix(ui,widget): add taskbar app icon, prevent mojibake, and redesign Win11 widget"
+    },
+    {
+      "tag": "v1.2.1",
+      "name": "Antigravity HUD v1.2.1",
+      "date": "2027-01-01",
+      "url": "https://github.com/lionelvasko/AntigravityHUD/releases/tag/v1.2.1",
+      "downloads": 9,
+      "highlight": "fix(security,ci): weekly cap fix, hardening, Trivy scan & auto-remediation PR"
+    },
+    {
+      "tag": "v1.2.0",
+      "name": "Antigravity HUD v1.2.0",
+      "date": "2026-12-29",
+      "url": "https://github.com/lionelvasko/AntigravityHUD/releases/tag/v1.2.0",
+      "downloads": 10,
+      "highlight": "feat: HU/EN/DE language switcher, tray icon metric selector & Fluent Win11 widget redesign"
+    },
+    {
+      "tag": "v1.1.0",
+      "name": "Antigravity HUD v1.1.0",
+      "date": "2026-12-23",
+      "url": "https://github.com/lionelvasko/AntigravityHUD/releases/tag/v1.1.0",
+      "downloads": 8,
+      "highlight": "feat: .NET 11 Shared architektura, modern Fluent 2 Tray es WinUI 3 Mica Desktop"
+    }
+  ]
 }

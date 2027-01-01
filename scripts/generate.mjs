@@ -7,6 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 const ASSETS = path.join(ROOT, 'assets');
 const DATA_DIR = path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'stats.json');
+const README_FILE = path.join(ROOT, 'README.md');
 
 const USER = 'lionelvasko';
 const FLAGSHIP = 'AntigravityHUD';
@@ -106,27 +107,119 @@ async function ghGet(url) {
   return res.json();
 }
 
+function extractReleaseHighlight(body) {
+  const lines = String(body || '').split(/\r?\n/);
+  const candidates = [];
+  let inNewContributors = false;
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/^##\s+New Contributors/i.test(line)) {
+      inNewContributors = true;
+      continue;
+    }
+    if (/^##\s+/.test(line)) {
+      inNewContributors = false;
+      continue;
+    }
+    if (inNewContributors) continue;
+    if (!/^[-*]\s+/.test(line)) continue;
+    if (/dependabot\[bot\]/i.test(line)) continue;
+    if (/full changelog/i.test(line)) continue;
+
+    let cleaned = line
+      .replace(/^[-*]\s+/, '')
+      .replace(/\s+by\s+@[\w[\]-]+\s+in\s+https?:\/\/\S+$/i, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[\[\]]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!cleaned) continue;
+    candidates.push(cleaned);
+  }
+
+  let pick = candidates.find((c) => /^(feat|fix)(\([^)]+\))?!?:\s*/i.test(c)) || candidates[0] || 'Release update';
+  if (pick.length > 92) {
+    pick = `${pick.slice(0, 91).trimEnd()}…`;
+  }
+  return pick;
+}
+
+function defaultActivityAndReleases(fallbackTag) {
+  return {
+    activity: {
+      totalStars: 1,
+      publishedReleases: 5,
+      commitsLast90d: 0,
+      weeklyCommits: Array(12).fill(0),
+      languages: [
+        { name: 'C#', bytes: 593444, pct: 96.3 },
+        { name: 'PowerShell', bytes: 22973, pct: 3.7 },
+      ],
+    },
+    releases: [
+      {
+        tag: fallbackTag,
+        name: `Antigravity HUD ${fallbackTag}`,
+        date: '2027-01-01',
+        url: `https://github.com/${USER}/${FLAGSHIP}/releases/tag/${fallbackTag}`,
+        downloads: 0,
+        highlight: 'Latest published release',
+      },
+    ],
+  };
+}
+
 function fallbackData() {
+  const now = new Date();
+  const baseTag = 'v1.3.1';
   if (fs.existsSync(DATA_FILE)) {
     const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     delete parsed.week;
-    return parsed;
+    const defaults = defaultActivityAndReleases(parsed.flagship?.latestTag || baseTag);
+    return {
+      generatedAt: parsed.generatedAt || now.toISOString(),
+      user: {
+        login: parsed.user?.login || USER,
+        publicRepos: parsed.user?.publicRepos ?? 2,
+        followers: parsed.user?.followers ?? 5,
+        memberSince: parsed.user?.memberSince || '2022',
+      },
+      flagship: {
+        name: parsed.flagship?.name || FLAGSHIP,
+        stars: parsed.flagship?.stars ?? 0,
+        forks: parsed.flagship?.forks ?? 0,
+        openIssues: parsed.flagship?.openIssues ?? 0,
+        downloads: parsed.flagship?.downloads ?? 0,
+        latestTag: parsed.flagship?.latestTag || baseTag,
+        license: parsed.flagship?.license || 'MIT',
+        ciStatus: parsed.flagship?.ciStatus || 'passing',
+        pushedAt: parsed.flagship?.pushedAt || now.toISOString(),
+      },
+      activity: parsed.activity || defaults.activity,
+      releases: Array.isArray(parsed.releases) && parsed.releases.length > 0
+        ? parsed.releases
+        : defaults.releases,
+    };
   }
-  const now = new Date();
+  const defaults = defaultActivityAndReleases(baseTag);
   return {
     generatedAt: now.toISOString(),
-    user: { login: USER, publicRepos: 2, followers: 5 },
+    user: { login: USER, publicRepos: 2, followers: 5, memberSince: '2022' },
     flagship: {
       name: FLAGSHIP,
-      stars: 0,
+      stars: 1,
       forks: 0,
       openIssues: 0,
-      downloads: 17,
-      latestTag: 'v1.2.0',
+      downloads: 0,
+      latestTag: baseTag,
       license: 'MIT',
       ciStatus: 'passing',
       pushedAt: now.toISOString(),
     },
+    activity: defaults.activity,
+    releases: defaults.releases,
   };
 }
 
@@ -138,31 +231,123 @@ async function collect() {
 
   const base = fallbackData();
   const now = new Date();
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  const sinceMs = now.getTime() - 12 * weekMs;
+  const sinceIso = new Date(sinceMs).toISOString();
 
   try {
-    const [user, repo, release, runs, allReleases] = await Promise.all([
+    const [user, publicReposRaw, repo, runs, allReleases] = await Promise.all([
       ghGet(`https://api.github.com/users/${USER}`),
+      ghGet(`https://api.github.com/users/${USER}/repos?type=public&per_page=100`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}`),
-      ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/releases/latest`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/actions/workflows/ci.yml/runs?branch=main&per_page=1`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/releases?per_page=30`),
     ]);
 
+    const publicRepos = Array.isArray(publicReposRaw)
+      ? publicReposRaw.filter((r) => !r.private)
+      : [];
+    const nonForkRepos = publicRepos.filter((r) => !r.fork);
+
+    const totalStars = publicRepos.length > 0
+      ? publicRepos.reduce((sum, r) => sum + Number(r.stargazers_count || 0), 0)
+      : base.activity.totalStars;
+
+    // Only published, non-draft, non-prerelease releases
+    const publishedList = Array.isArray(allReleases)
+      ? allReleases.filter((r) => !r.draft && !r.prerelease)
+      : [];
+
     let downloads = 0;
-    if (Array.isArray(allReleases)) {
-      for (const rel of allReleases) {
-        if (Array.isArray(rel.assets)) {
-          for (const a of rel.assets) downloads += Number(a.download_count || 0);
-        }
+    for (const rel of publishedList) {
+      if (Array.isArray(rel.assets)) {
+        for (const a of rel.assets) downloads += Number(a.download_count || 0);
       }
-    } else if (release && Array.isArray(release.assets)) {
-      for (const a of release.assets) downloads += Number(a.download_count || 0);
     }
+    if (publishedList.length === 0) {
+      downloads = base.flagship.downloads;
+    }
+
+    const latestPublished = publishedList[0];
+    const releases = publishedList.length > 0
+      ? publishedList.slice(0, 5).map((rel) => {
+          const relDownloads = Array.isArray(rel.assets)
+            ? rel.assets.reduce((sum, a) => sum + Number(a.download_count || 0), 0)
+            : 0;
+          const dateStr = (rel.published_at || rel.created_at || now.toISOString()).slice(0, 10);
+          return {
+            tag: rel.tag_name,
+            name: rel.name || `${FLAGSHIP} ${rel.tag_name}`,
+            date: dateStr,
+            url: rel.html_url || `https://github.com/${USER}/${FLAGSHIP}/releases/tag/${rel.tag_name}`,
+            downloads: relDownloads,
+            highlight: extractReleaseHighlight(rel.body),
+          };
+        })
+      : base.releases;
+
+    // Aggregate public repo languages and 12-week commit cadence
+    const langTotals = new Map();
+    const weeklyCommits = Array(12).fill(0);
+    let sawLangData = false;
+    let sawCommitData = false;
+
+    await Promise.all(
+      nonForkRepos.map(async (r) => {
+        const [langs, commits] = await Promise.all([
+          ghGet(`https://api.github.com/repos/${USER}/${r.name}/languages`),
+          ghGet(`https://api.github.com/repos/${USER}/${r.name}/commits?since=${encodeURIComponent(sinceIso)}&per_page=100`),
+        ]);
+
+        if (langs && typeof langs === 'object') {
+          for (const [name, bytes] of Object.entries(langs)) {
+            const val = Number(bytes || 0);
+            if (val > 0) {
+              langTotals.set(name, (langTotals.get(name) || 0) + val);
+              sawLangData = true;
+            }
+          }
+        }
+
+        if (Array.isArray(commits)) {
+          sawCommitData = true;
+          for (const c of commits) {
+            const ts = Date.parse(c?.commit?.author?.date || c?.commit?.committer?.date || '');
+            if (Number.isNaN(ts) || ts < sinceMs) continue;
+            const ageMs = now.getTime() - ts;
+            let idx = 11 - Math.floor(ageMs / weekMs);
+            if (idx < 0) continue;
+            if (idx > 11) idx = 11;
+            weeklyCommits[idx] += 1;
+          }
+        }
+      })
+    );
+
+    let languages = base.activity.languages;
+    if (sawLangData && langTotals.size > 0) {
+      const sorted = Array.from(langTotals.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4);
+      const sumBytes = sorted.reduce((sum, [, b]) => sum + b, 0) || 1;
+      languages = sorted.map(([name, bytes]) => ({
+        name,
+        bytes,
+        pct: Math.round((bytes / sumBytes) * 1000) / 10,
+      }));
+    }
+
+    const finalWeekly = sawCommitData ? weeklyCommits : base.activity.weeklyCommits;
+    const commitsLast90d = finalWeekly.reduce((sum, n) => sum + Number(n || 0), 0);
 
     const latestRun = runs?.workflow_runs?.[0];
     const ciStatus = latestRun?.conclusion === 'success'
       ? 'passing'
       : latestRun?.conclusion || 'pending';
+
+    const memberSince = user?.created_at
+      ? String(new Date(user.created_at).getUTCFullYear())
+      : base.user.memberSince;
 
     return {
       generatedAt: now.toISOString(),
@@ -170,6 +355,7 @@ async function collect() {
         login: user?.login || USER,
         publicRepos: user?.public_repos ?? base.user.publicRepos,
         followers: user?.followers ?? base.user.followers,
+        memberSince,
       },
       flagship: {
         name: repo?.name || FLAGSHIP,
@@ -177,11 +363,19 @@ async function collect() {
         forks: repo?.forks_count ?? base.flagship.forks,
         openIssues: repo?.open_issues_count ?? 0,
         downloads,
-        latestTag: release?.tag_name || base.flagship.latestTag,
+        latestTag: latestPublished?.tag_name || base.flagship.latestTag,
         license: repo?.license?.spdx_id || 'MIT',
         ciStatus,
         pushedAt: repo?.pushed_at || base.flagship.pushedAt,
       },
+      activity: {
+        totalStars,
+        publishedReleases: publishedList.length > 0 ? publishedList.length : base.activity.publishedReleases,
+        commitsLast90d,
+        weeklyCommits: finalWeekly,
+        languages,
+      },
+      releases,
     };
   } catch (err) {
     console.warn('[warn] Falling back to cached stats:', err.message);
@@ -198,7 +392,7 @@ function svgOpen(w, h, label, extraCss = '') {
 function terminal(data, th) {
   const W = 1000;
   const H = 312;
-  const tag = data.flagship.latestTag || 'v1.2.0';
+  const tag = data.flagship.latestTag || 'v1.3.1';
   let s = svgOpen(W, H, 'Terminal: whoami prints Lionel Vasko, developer and homelab tinkerer in Hungary');
 
   s += `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="14" fill="${th.card}" stroke="${th.border}"/>`;
@@ -262,8 +456,8 @@ function flagshipCard(data, th) {
   s += `<circle cx="38" cy="48" r="8" fill="${th.green}" opacity="0.20"/>`;
   s += `<circle cx="38" cy="48" r="4" fill="${th.green}"><animate attributeName="opacity" values="1;0.45;1" dur="2.8s" repeatCount="indefinite"/></circle>`;
   s += `<text class="s" x="56" y="55" font-size="24" font-weight="700" fill="${th.text}" letter-spacing="-0.4">Antigravity HUD</text>`;
-  s += `<rect x="252" y="34" width="84" height="24" rx="12" fill="${th.greenBg}" stroke="${th.green}" stroke-opacity="0.35"/>`;
-  s += `<text class="m" x="294" y="50" text-anchor="middle" font-size="11" font-weight="700" fill="${th.green}">PUBLIC</text>`;
+  s += `<rect x="284" y="34" width="84" height="24" rx="12" fill="${th.greenBg}" stroke="${th.green}" stroke-opacity="0.35"/>`;
+  s += `<text class="m" x="326" y="50" text-anchor="middle" font-size="11" font-weight="700" fill="${th.green}">PUBLIC</text>`;
 
   s += `<text class="s" x="30" y="84" font-size="13.5" fill="${th.muted}">Native Windows 11 quota, trend &amp; live pricing suite — .NET 11 · WinUI 3 · Win+W · EN/HU/DE</text>`;
   s += `<text class="m" x="30" y="109" font-size="12" fill="${th.blue}">github.com/${USER}/${FLAGSHIP}</text>`;
@@ -280,7 +474,7 @@ function flagshipCard(data, th) {
 
   // Stats strip (5 columns)
   const cols = [
-    { label: 'LATEST RELEASE', value: f.latestTag || 'v1.2.0', color: th.purple, size: 21 },
+    { label: 'LATEST RELEASE', value: f.latestTag || 'v1.3.1', color: th.purple, size: 21 },
     { label: 'GITHUB STARS', value: fmtNum(f.stars), color: th.text, size: 21 },
     { label: 'RELEASE DOWNLOADS', value: fmtNum(f.downloads), color: th.text, size: 21 },
     { label: 'TRAY IDLE RAM', value: '~26 MB', color: th.green, size: 21 },
@@ -375,7 +569,7 @@ function rack(th) {
 // ---------------------------------------------------------------- 4. 2x2 Project & Focus Tiles
 
 function getTiles(data) {
-  const tag = data.flagship?.latestTag || 'v1.2.0';
+  const tag = data.flagship?.latestTag || 'v1.3.1';
   return [
     {
       id: 'desktop',
@@ -487,6 +681,169 @@ function stack(th) {
   return s + '</svg>';
 }
 
+// ---------------------------------------------------------------- 6. Public GitHub Activity & Metrics Card
+
+function langColor(name, idx, th) {
+  const key = String(name || '').toLowerCase();
+  if (key === 'c#') return th.purple;
+  if (key === 'powershell') return th.blue;
+  if (key === 'javascript') return th.amber;
+  if (key === 'typescript') return th.blue;
+  if (key === 'python') return th.green;
+  const fallbacks = [th.purple, th.blue, th.amber, th.teal, th.green];
+  return fallbacks[idx % fallbacks.length];
+}
+
+function activityCard(data, th) {
+  const W = 1000;
+  const H = 276;
+  const act = data.activity;
+  const weeks = Array.isArray(act.weeklyCommits) && act.weeklyCommits.length === 12
+    ? act.weeklyCommits
+    : Array(12).fill(0);
+  const peak = Math.max(...weeks, 0);
+  const langs = Array.isArray(act.languages) ? act.languages.slice(0, 4) : [];
+
+  let s = svgOpen(
+    W,
+    H,
+    `Public GitHub metrics: ${act.totalStars} stars, ${data.flagship.downloads} release downloads, ${act.publishedReleases} published releases, ${act.commitsLast90d} commits in 12 weeks`
+  );
+
+  s += `<defs><clipPath id="langClip"><rect x="526" y="174" width="444" height="12" rx="6"/></clipPath></defs>`;
+  s += `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="14" fill="${th.card}" stroke="${th.border}"/>`;
+
+  // Header bar
+  s += `<rect x="1" y="1" width="${W - 2}" height="40" rx="13" fill="${th.surface}"/>`;
+  s += `<rect x="1" y="26" width="${W - 2}" height="15" fill="${th.surface}"/>`;
+  s += `<line x1="0" y1="41" x2="${W}" y2="41" stroke="${th.border}"/>`;
+  s += `<circle cx="28" cy="21" r="7" fill="${th.green}" opacity="0.20"/>`;
+  s += `<circle cx="28" cy="21" r="3.5" fill="${th.green}"><animate attributeName="opacity" values="1;0.4;1" dur="2.8s" repeatCount="indefinite"/></circle>`;
+  s += `<text class="m" x="44" y="25" font-size="11.5" font-weight="700" fill="${th.muted}" letter-spacing="0.9">PUBLIC GITHUB METRICS</text>`;
+  s += `<text class="m" x="974" y="25" text-anchor="end" font-size="11" fill="${th.muted}">public repos only · refreshed every 6h</text>`;
+
+  // KPI strip (4 columns)
+  const kpis = [
+    { label: 'PUBLIC STARS', value: fmtNum(act.totalStars), color: th.amber },
+    { label: 'RELEASE DOWNLOADS', value: fmtNum(data.flagship.downloads), color: th.green },
+    { label: 'PUBLISHED RELEASES', value: fmtNum(act.publishedReleases), color: th.purple },
+    { label: 'COMMITS (12W)', value: fmtNum(act.commitsLast90d), color: th.blue },
+  ];
+  const colW = W / kpis.length;
+  kpis.forEach((k, i) => {
+    const cx = i * colW + 30;
+    if (i > 0) {
+      s += `<line x1="${i * colW}" y1="56" x2="${i * colW}" y2="116" stroke="${th.borderSoft}"/>`;
+    }
+    s += `<text class="m" x="${cx}" y="74" font-size="10.5" font-weight="700" fill="${th.muted}" letter-spacing="0.7">${esc(k.label)}</text>`;
+    s += `<text class="m" x="${cx}" y="109" font-size="25" font-weight="700" fill="${k.color}">${esc(k.value)}</text>`;
+  });
+
+  // Divider
+  s += `<line x1="0" y1="128" x2="${W}" y2="128" stroke="${th.border}"/>`;
+  s += `<line x1="500" y1="142" x2="500" y2="260" stroke="${th.borderSoft}"/>`;
+
+  // Left panel: 12-week commit cadence bars
+  s += `<text class="m" x="30" y="158" font-size="10.5" font-weight="700" fill="${th.muted}" letter-spacing="0.7">PUBLIC COMMIT CADENCE (12 WEEKS)</text>`;
+  s += `<text class="m" x="474" y="158" text-anchor="end" font-size="10.5" fill="${th.muted}">peak ${peak}/wk</text>`;
+
+  const barGap = 8;
+  const barAreaW = 444;
+  const barW = (barAreaW - barGap * 11) / 12;
+  const yBase = 234;
+  const maxH = 58;
+  const scaleMax = Math.max(peak, 1);
+
+  weeks.forEach((count, i) => {
+    const bx = 30 + i * (barW + barGap);
+    if (count <= 0) {
+      s += `<rect x="${bx.toFixed(1)}" y="${yBase - 4}" width="${barW.toFixed(1)}" height="4" rx="2" fill="${th.borderSoft}"/>`;
+    } else {
+      const h = Math.max(6, Math.round((count / scaleMax) * maxH));
+      const fill = peak > 0 && count === peak ? th.green : th.blue;
+      s += `<rect x="${bx.toFixed(1)}" y="${yBase - h}" width="${barW.toFixed(1)}" height="${h}" rx="3" fill="${fill}" opacity="0.92"/>`;
+    }
+  });
+  s += `<text class="m" x="30" y="252" font-size="10.5" fill="${th.muted}">12w ago</text>`;
+  s += `<text class="m" x="474" y="252" text-anchor="end" font-size="10.5" fill="${th.muted}">this week</text>`;
+
+  // Right panel: Public language mix
+  s += `<text class="m" x="526" y="158" font-size="10.5" font-weight="700" fill="${th.muted}" letter-spacing="0.7">PUBLIC LANGUAGE MIX</text>`;
+
+  // Compute proportional bar widths with min 4px per non-zero segment summing to 444
+  const segAreaW = 444;
+  s += `<rect x="526" y="174" width="${segAreaW}" height="12" rx="6" fill="${th.borderSoft}"/>`;
+  if (langs.length > 0) {
+    const totalBytes = langs.reduce((sum, l) => sum + Number(l.bytes || 0), 0) || 1;
+    const rawWidths = langs.map((l) => (Number(l.bytes || 0) / totalBytes) * segAreaW);
+    const widths = rawWidths.map((w) => (w > 0 && w < 4 ? 4 : w));
+    const widthSum = widths.reduce((sum, w) => sum + w, 0) || 1;
+    const normWidths = widths.map((w) => (w / widthSum) * segAreaW);
+
+    let sx = 526;
+    s += `<g clip-path="url(#langClip)">`;
+    langs.forEach((l, i) => {
+      const w = i === langs.length - 1 ? 526 + segAreaW - sx : normWidths[i];
+      s += `<rect x="${sx.toFixed(1)}" y="174" width="${Math.max(0, w).toFixed(1)}" height="12" fill="${langColor(l.name, i, th)}"/>`;
+      sx += w;
+    });
+    s += `</g>`;
+
+    // 2x2 legend grid
+    langs.forEach((l, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const lx = 526 + col * 226;
+      const ly = 208 + row * 22;
+      const c = langColor(l.name, i, th);
+      s += `<circle cx="${lx + 5}" cy="${ly - 4}" r="4" fill="${c}"/>`;
+      s += `<text class="m" x="${lx + 16}" y="${ly}" font-size="11.5" fill="${th.text}">${esc(l.name)}<tspan dx="6" fill="${th.muted}">${Number(l.pct).toFixed(1)}%</tspan></text>`;
+    });
+  }
+
+  s += `<text class="m" x="526" y="252" font-size="10.5" fill="${th.muted}">public repos: ${esc(data.user.publicRepos)} · followers: ${esc(data.user.followers)} · active since ${esc(data.user.memberSince || '2022')}</text>`;
+
+  return s + '</svg>';
+}
+
+// ---------------------------------------------------------------- Marker-based README updater
+
+function replaceMarkerSection(content, marker, replacement) {
+  const startTag = `<!-- ${marker} start -->`;
+  const endTag = `<!-- ${marker} end -->`;
+  const startIdx = content.indexOf(startTag);
+  const endIdx = content.indexOf(endTag);
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    throw new Error(`Missing or malformed markers for "${marker}" in README.md`);
+  }
+  const before = content.slice(0, startIdx + startTag.length);
+  const after = content.slice(endIdx);
+  return `${before}\n${replacement}\n${after}`;
+}
+
+function updateReadmeReleases(data) {
+  if (!fs.existsSync(README_FILE)) {
+    throw new Error(`Missing README.md at ${README_FILE}`);
+  }
+  const releases = Array.isArray(data.releases) ? data.releases.slice(0, 5) : [];
+  if (releases.length === 0) {
+    console.warn('[warn] No published releases available; skipping README marker update');
+    return;
+  }
+  const lines = releases.map((r) => {
+    const dlLabel = r.downloads === 1 ? 'download' : 'downloads';
+    return `- **[\`${r.tag}\`](${r.url})** · \`${r.date}\` — ${r.highlight} *(${r.downloads} ${dlLabel})*`;
+  });
+  const current = fs.readFileSync(README_FILE, 'utf8');
+  const next = replaceMarkerSection(current, 'releases', lines.join('\n'));
+  if (next !== current) {
+    fs.writeFileSync(README_FILE, next, 'utf8');
+    console.log('[info] updated README.md releases section');
+  } else {
+    console.log('[info] README.md releases section unchanged');
+  }
+}
+
 // ---------------------------------------------------------------- Main
 
 function write(name, content) {
@@ -502,12 +859,15 @@ for (const mode of ['dark', 'light']) {
   const th = THEMES[mode];
   write(`terminal-${mode}.svg`, terminal(data, th));
   write(`antigravityhud-${mode}.svg`, flagshipCard(data, th));
+  write(`activity-${mode}.svg`, activityCard(data, th));
   write(`homelab-${mode}.svg`, rack(th));
   for (const t of tiles) {
     write(`tile-${t.id}-${mode}.svg`, tile(t, th));
   }
   write(`stack-${mode}.svg`, stack(th));
 }
+
+updateReadmeReleases(data);
 
 if (!OFFLINE) {
   let prev = null;
@@ -518,8 +878,20 @@ if (!OFFLINE) {
       prev = null;
     }
   }
-  const nextMetrics = JSON.stringify({ user: data.user, flagship: data.flagship });
-  const prevMetrics = prev ? JSON.stringify({ user: prev.user, flagship: prev.flagship }) : null;
+  const nextMetrics = JSON.stringify({
+    user: data.user,
+    flagship: data.flagship,
+    activity: data.activity,
+    releases: data.releases,
+  });
+  const prevMetrics = prev
+    ? JSON.stringify({
+        user: prev.user,
+        flagship: prev.flagship,
+        activity: prev.activity,
+        releases: prev.releases,
+      })
+    : null;
   if (!prev || nextMetrics !== prevMetrics) {
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
     console.log('[info] stats changed; updated data/stats.json');
@@ -527,4 +899,4 @@ if (!OFFLINE) {
     console.log('[info] stats unchanged; keeping existing data/stats.json');
   }
 }
-console.log('[done] generated 16 SVGs in assets/');
+console.log('[done] generated 18 SVGs in assets/');

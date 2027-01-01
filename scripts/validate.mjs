@@ -11,6 +11,7 @@ const README_FILE = path.join(ROOT, 'README.md');
 const EXPECTED_BASES = [
   'terminal',
   'antigravityhud',
+  'activity',
   'homelab',
   'tile-desktop',
   'tile-installer',
@@ -144,6 +145,20 @@ if (!fs.existsSync(README_FILE)) {
   if (picCount === 0) {
     fail('README.md contains no <picture> elements');
   }
+
+  // Dynamic releases marker block check
+  const startMarker = '<!-- releases start -->';
+  const endMarker = '<!-- releases end -->';
+  const startIdx = readme.indexOf(startMarker);
+  const endIdx = readme.indexOf(endMarker);
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    fail('README.md missing or malformed <!-- releases start --> / <!-- releases end --> markers');
+  } else {
+    const inner = readme.slice(startIdx + startMarker.length, endIdx);
+    if (!/https:\/\/github\.com\/lionelvasko\/AntigravityHUD\/releases\/tag\/v\d+\.\d+\.\d+/.test(inner)) {
+      fail('README.md releases marker block must include at least one published release tag link');
+    }
+  }
 }
 
 // 4. data/stats.json schema
@@ -183,6 +198,71 @@ if (!fs.existsSync(DATA_FILE)) {
     }
     if ('week' in stats) {
       fail('data/stats.json must not contain stale "week" key');
+    }
+
+    // Activity metrics schema
+    const act = stats.activity;
+    if (!act || typeof act !== 'object') {
+      fail('data/stats.json missing activity object');
+    } else {
+      for (const field of ['totalStars', 'publishedReleases', 'commitsLast90d']) {
+        if (typeof act[field] !== 'number' || Number.isNaN(act[field]) || act[field] < 0) {
+          fail(`data/stats.json activity.${field} must be a non-negative number`);
+        }
+      }
+      if (
+        !Array.isArray(act.weeklyCommits) ||
+        act.weeklyCommits.length !== 12 ||
+        act.weeklyCommits.some((n) => typeof n !== 'number' || Number.isNaN(n) || n < 0)
+      ) {
+        fail('data/stats.json activity.weeklyCommits must be an array of 12 non-negative numbers');
+      }
+      if (!Array.isArray(act.languages) || act.languages.length === 0) {
+        fail('data/stats.json activity.languages must be a non-empty array');
+      } else {
+        for (const [idx, lang] of act.languages.entries()) {
+          if (
+            !lang ||
+            typeof lang.name !== 'string' ||
+            !lang.name.trim() ||
+            typeof lang.bytes !== 'number' ||
+            Number.isNaN(lang.bytes) ||
+            lang.bytes < 0 ||
+            typeof lang.pct !== 'number' ||
+            Number.isNaN(lang.pct) ||
+            lang.pct < 0
+          ) {
+            fail(`data/stats.json activity.languages[${idx}] must have valid { name, bytes, pct }`);
+          }
+        }
+      }
+    }
+
+    // Releases feed schema
+    if (!Array.isArray(stats.releases) || stats.releases.length === 0) {
+      fail('data/stats.json releases must be a non-empty array');
+    } else {
+      for (const [idx, rel] of stats.releases.entries()) {
+        if (!rel || typeof rel !== 'object') {
+          fail(`data/stats.json releases[${idx}] must be an object`);
+          continue;
+        }
+        if (typeof rel.tag !== 'string' || !/^v\d+\.\d+\.\d+/.test(rel.tag)) {
+          fail(`data/stats.json releases[${idx}].tag must match /^v\\d+\\.\\d+\\.\\d+/`);
+        }
+        if (typeof rel.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rel.date)) {
+          fail(`data/stats.json releases[${idx}].date must match YYYY-MM-DD`);
+        }
+        if (typeof rel.url !== 'string' || !rel.url.startsWith('https://')) {
+          fail(`data/stats.json releases[${idx}].url must be an https URL`);
+        }
+        if (typeof rel.downloads !== 'number' || Number.isNaN(rel.downloads) || rel.downloads < 0) {
+          fail(`data/stats.json releases[${idx}].downloads must be a non-negative number`);
+        }
+        if (typeof rel.highlight !== 'string' || !rel.highlight.trim()) {
+          fail(`data/stats.json releases[${idx}].highlight must be a non-empty string`);
+        }
+      }
     }
   }
 }
