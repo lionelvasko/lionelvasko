@@ -11,6 +11,7 @@ const README_FILE = path.join(ROOT, 'README.md');
 
 const USER = 'lionelvasko';
 const FLAGSHIP = 'AntigravityHUD';
+const CAMERA_FIX = 'asus-camera-key-fix';
 const OFFLINE = process.argv.includes('--offline');
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 
@@ -197,6 +198,12 @@ function fallbackData() {
         ciStatus: parsed.flagship?.ciStatus || 'passing',
         pushedAt: parsed.flagship?.pushedAt || now.toISOString(),
       },
+      cameraFix: {
+        name: parsed.cameraFix?.name || CAMERA_FIX,
+        latestTag: parsed.cameraFix?.latestTag || 'v1.0.0',
+        downloads: parsed.cameraFix?.downloads ?? 0,
+        license: parsed.cameraFix?.license || 'MIT',
+      },
       activity: parsed.activity || defaults.activity,
       releases: Array.isArray(parsed.releases) && parsed.releases.length > 0
         ? parsed.releases
@@ -218,6 +225,12 @@ function fallbackData() {
       ciStatus: 'passing',
       pushedAt: now.toISOString(),
     },
+    cameraFix: {
+      name: CAMERA_FIX,
+      latestTag: 'v1.0.0',
+      downloads: 0,
+      license: 'MIT',
+    },
     activity: defaults.activity,
     releases: defaults.releases,
   };
@@ -236,12 +249,13 @@ async function collect() {
   const sinceIso = new Date(sinceMs).toISOString();
 
   try {
-    const [user, publicReposRaw, repo, runs, allReleases] = await Promise.all([
+    const [user, publicReposRaw, repo, runs, allReleases, camReleases] = await Promise.all([
       ghGet(`https://api.github.com/users/${USER}`),
       ghGet(`https://api.github.com/users/${USER}/repos?type=public&per_page=100`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/actions/workflows/ci.yml/runs?branch=main&per_page=1`),
       ghGet(`https://api.github.com/repos/${USER}/${FLAGSHIP}/releases?per_page=30`),
+      ghGet(`https://api.github.com/repos/${USER}/${CAMERA_FIX}/releases?per_page=10`),
     ]);
 
     const publicRepos = Array.isArray(publicReposRaw)
@@ -269,6 +283,24 @@ async function collect() {
     }
 
     const latestPublished = publishedList[0];
+
+    const camPublishedList = Array.isArray(camReleases)
+      ? camReleases.filter((r) => !r.draft && !r.prerelease)
+      : [];
+    let camDownloads = 0;
+    for (const rel of camPublishedList) {
+      if (Array.isArray(rel.assets)) {
+        for (const a of rel.assets) camDownloads += Number(a.download_count || 0);
+      }
+    }
+    const camLatest = camPublishedList[0];
+    const cameraFix = {
+      name: CAMERA_FIX,
+      latestTag: camLatest?.tag_name || base.cameraFix.latestTag,
+      downloads: camPublishedList.length > 0 ? camDownloads : base.cameraFix.downloads,
+      license: 'MIT',
+    };
+
     const releases = publishedList.length > 0
       ? publishedList.slice(0, 5).map((rel) => {
           const relDownloads = Array.isArray(rel.assets)
@@ -368,6 +400,7 @@ async function collect() {
         ciStatus,
         pushedAt: repo?.pushed_at || base.flagship.pushedAt,
       },
+      cameraFix,
       activity: {
         totalStars,
         publishedReleases: publishedList.length > 0 ? publishedList.length : base.activity.publishedReleases,
@@ -393,6 +426,7 @@ function terminal(data, th) {
   const W = 1000;
   const H = 312;
   const tag = data.flagship.latestTag || 'v1.3.1';
+  const camTag = data.cameraFix?.latestTag || 'v1.0.0';
   let s = svgOpen(W, H, 'Terminal: whoami prints Lionel Vasko, developer and homelab tinkerer in Hungary');
 
   s += `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="14" fill="${th.card}" stroke="${th.border}"/>`;
@@ -415,7 +449,7 @@ function terminal(data, th) {
   s += `<text class="m" x="${x}" y="216" font-size="13.5" fill="${th.textSoft}">native Windows 11 tools (<tspan fill="${th.blue}">.NET 11</tspan> · <tspan fill="${th.purple}">WinUI 3</tspan>)  ·  <tspan fill="${th.green}">Proxmox</tspan> homelab  ·  cloud &amp; automation</text>`;
 
   s += `<text class="m" x="${x}" y="254" font-size="14"><tspan fill="${th.green}" font-weight="700">$</tspan><tspan fill="${th.muted}"> ls --visibility</tspan></text>`;
-  s += `<text class="m" x="${x}" y="280" font-size="13.5"><tspan fill="${th.green}">public/</tspan><tspan fill="${th.textSoft}"> AntigravityHUD (${esc(tag)})</tspan><tspan fill="${th.border}">   ·   </tspan><tspan fill="${th.amber}">private/</tspan><tspan fill="${th.muted}"> home server, labs &amp; workflows</tspan><tspan fill="${th.blue}"> ▋<animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite"/></tspan></text>`;
+  s += `<text class="m" x="${x}" y="280" font-size="13"><tspan fill="${th.green}">public/</tspan><tspan fill="${th.textSoft}"> AntigravityHUD (${esc(tag)}) · asus-camera-key-fix (${esc(camTag)})</tspan><tspan fill="${th.border}">  ·  </tspan><tspan fill="${th.amber}">private/</tspan><tspan fill="${th.muted}"> homelab &amp; labs</tspan><tspan fill="${th.blue}"> ▋<animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite"/></tspan></text>`;
 
   return s + '</svg>';
 }
@@ -570,24 +604,25 @@ function rack(th) {
 
 function getTiles(data) {
   const tag = data.flagship?.latestTag || 'v1.3.1';
+  const camTag = data.cameraFix?.latestTag || 'v1.0.0';
   return [
     {
       id: 'desktop',
       badge: 'PUBLIC REPO',
       badgeKind: 'green',
       title: 'Antigravity HUD',
-      line1: 'WinUI 3 + Mica Alt dashboard (6 pages, 4 charts),',
-      line2: 'live pricing, Fluent Win+W widget & EN/HU/DE UI.',
-      foot: 'C# · .NET 11 · EN/HU/DE · MIT ↗',
+      line1: 'WinUI 3 dashboard, ~26 MB Fluent 2 tray, Win+W',
+      line2: 'widget & modular Setup.exe (EN/HU/DE · SHA-256).',
+      foot: `C# · .NET 11 · ${tag} · MIT ↗`,
     },
     {
-      id: 'installer',
-      badge: 'RELEASE',
+      id: 'camerafix',
+      badge: 'PUBLIC FORK',
       badgeKind: 'blue',
-      title: 'Tray & Modular Setup',
-      line1: '~26 MB Fluent 2 tray (Win+Alt+A, selectable ring)',
-      line2: '& modular Setup.exe with SHA-256 auto-update.',
-      foot: `${tag} installer · GitHub Packages ↗`,
+      title: 'ASUS Camera Key Fix',
+      line1: 'Makes ASUS F10/F11 camera key cut Windows privacy',
+      line2: 'with instant AsusOSD popup, LED sync & Setup.exe.',
+      foot: `PowerShell · Inno Setup · ${camTag} · MIT ↗`,
     },
     {
       id: 'homelab',
@@ -881,6 +916,7 @@ if (!OFFLINE) {
   const nextMetrics = JSON.stringify({
     user: data.user,
     flagship: data.flagship,
+    cameraFix: data.cameraFix,
     activity: data.activity,
     releases: data.releases,
   });
@@ -888,6 +924,7 @@ if (!OFFLINE) {
     ? JSON.stringify({
         user: prev.user,
         flagship: prev.flagship,
+        cameraFix: prev.cameraFix,
         activity: prev.activity,
         releases: prev.releases,
       })

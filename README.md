@@ -7,13 +7,14 @@
   <a href="https://github.com/lionelvasko?tab=followers"><img src="https://img.shields.io/github/followers/lionelvasko?style=flat-square&label=Followers&labelColor=0d1117&color=58a6ff" alt="GitHub Followers"></a>
   <a href="https://github.com/lionelvasko?tab=repositories&sort=stargazers"><img src="https://img.shields.io/github/stars/lionelvasko?style=flat-square&label=Stars&labelColor=0d1117&color=d29922" alt="GitHub Total Stars"></a>
   <a href="https://github.com/lionelvasko/AntigravityHUD/releases/latest"><img src="https://img.shields.io/github/v/release/lionelvasko/AntigravityHUD?style=flat-square&label=Latest%20Release&labelColor=0d1117&color=3fb950" alt="Antigravity HUD Latest Release"></a>
+  <a href="https://github.com/lionelvasko/asus-camera-key-fix/releases/latest"><img src="https://img.shields.io/github/v/release/lionelvasko/asus-camera-key-fix?style=flat-square&label=Camera%20Key%20Fix&labelColor=0d1117&color=58a6ff" alt="ASUS Camera Key Fix Latest Release"></a>
 </p>
 
 hey, I'm **Lionel**. I'm a 23-year-old developer from Hungary who likes building clean, native Windows 11 tools and self-hosting stuff at home.
 
-Right now my main public project is **[Antigravity HUD](https://github.com/lionelvasko/AntigravityHUD)** — a local-first `.NET 11` & `WinUI 3` suite for tracking Google Antigravity quotas, trend charts, and live API pricing with zero telemetry. Off the public profile, I spend most of my time tinkering with a **Proxmox** home server, Docker stacks, workflow automation, and cloud / distributed systems.
+Right now my main public project is **[Antigravity HUD](https://github.com/lionelvasko/AntigravityHUD)** — a local-first `.NET 11` & `WinUI 3` suite for tracking Google Antigravity quotas, trend charts, and live API pricing with zero telemetry. I also maintain **[ASUS Camera Key Fix](https://github.com/lionelvasko/asus-camera-key-fix)**, a lightweight PowerShell + Inno Setup `.exe` fix so ASUS `F10`/`F11` camera hotkeys actually toggle Windows Camera access. Off the public profile, I spend most of my time tinkering with a **Proxmox** home server, Docker stacks, workflow automation, and cloud / distributed systems.
 
-**[Antigravity HUD](https://github.com/lionelvasko/AntigravityHUD)** &nbsp;·&nbsp; **[Latest Release](https://github.com/lionelvasko/AntigravityHUD/releases/latest)** &nbsp;·&nbsp; **[GitHub Packages](https://github.com/lionelvasko/AntigravityHUD/packages)**
+**[Antigravity HUD](https://github.com/lionelvasko/AntigravityHUD)** &nbsp;·&nbsp; **[ASUS Camera Key Fix](https://github.com/lionelvasko/asus-camera-key-fix)** &nbsp;·&nbsp; **[Latest Release](https://github.com/lionelvasko/AntigravityHUD/releases/latest)** &nbsp;·&nbsp; **[GitHub Packages](https://github.com/lionelvasko/AntigravityHUD/packages)**
 
 <br>
 
@@ -55,8 +56,8 @@ Checking AI quotas and model prices shouldn't mean opening a browser tab or poki
 ### Public work & what I tinker with
 
 <p>
-  <a href="https://github.com/lionelvasko/AntigravityHUD"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-desktop-dark.svg"><img alt="Antigravity HUD: WinUI 3 + Mica Alt dashboard (6 pages, 4 charts), live pricing, Fluent Win+W widget &amp; EN/HU/DE UI" src="assets/tile-desktop-light.svg" width="49%"></picture></a>
-  <a href="https://github.com/lionelvasko/AntigravityHUD/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-installer-dark.svg"><img alt="Tray &amp; Modular Setup: ~26 MB Fluent 2 tray (Win+Alt+A, selectable ring) &amp; modular Setup.exe with SHA-256 auto-update" src="assets/tile-installer-light.svg" width="49%"></picture></a>
+  <a href="https://github.com/lionelvasko/AntigravityHUD"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-desktop-dark.svg"><img alt="Antigravity HUD: WinUI 3 dashboard, ~26 MB Fluent 2 tray, Win+W widget &amp; modular Setup.exe (EN/HU/DE · SHA-256)" src="assets/tile-desktop-light.svg" width="49%"></picture></a>
+  <a href="https://github.com/lionelvasko/asus-camera-key-fix"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-camerafix-dark.svg"><img alt="ASUS Camera Key Fix: makes ASUS F10/F11 camera key cut Windows privacy with instant AsusOSD popup, LED sync &amp; Setup.exe" src="assets/tile-camerafix-light.svg" width="49%"></picture></a>
 </p>
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/tile-homelab-dark.svg"><img alt="Proxmox Home Server: self-hosted virtualization, container stacks & daily lab setups" src="assets/tile-homelab-light.svg" width="49%"></picture>

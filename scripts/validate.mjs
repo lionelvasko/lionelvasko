@@ -14,7 +14,7 @@ const EXPECTED_BASES = [
   'activity',
   'homelab',
   'tile-desktop',
-  'tile-installer',
+  'tile-camerafix',
   'tile-homelab',
   'tile-systems',
   'stack',
@@ -195,6 +195,17 @@ if (!fs.existsSync(DATA_FILE)) {
     }
     if (stats.flagship?.license !== 'MIT') {
       fail(`data/stats.json flagship.license must be "MIT", got ${JSON.stringify(stats.flagship?.license)}`);
+    }
+    if (stats.cameraFix && typeof stats.cameraFix === 'object') {
+      if (stats.cameraFix.name !== 'asus-camera-key-fix') {
+        fail(`data/stats.json cameraFix.name must be "asus-camera-key-fix", got ${JSON.stringify(stats.cameraFix.name)}`);
+      }
+      if (typeof stats.cameraFix.latestTag !== 'string' || !/^v\d+\.\d+\.\d+/.test(stats.cameraFix.latestTag)) {
+        fail(`data/stats.json cameraFix.latestTag must match /^v\\d+\\.\\d+\\.\\d+/, got ${JSON.stringify(stats.cameraFix.latestTag)}`);
+      }
+      if (typeof stats.cameraFix.downloads !== 'number' || Number.isNaN(stats.cameraFix.downloads) || stats.cameraFix.downloads < 0) {
+        fail('data/stats.json cameraFix.downloads must be a non-negative number');
+      }
     }
     if ('week' in stats) {
       fail('data/stats.json must not contain stale "week" key');

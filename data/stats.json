@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T06:00:51.325Z",
+  "generatedAt": "2027-01-02T10:59:11.543Z",
   "user": {
     "login": "lionelvasko",
-    "publicRepos": 2,
+    "publicRepos": 3,
     "followers": 5,
     "memberSince": "2022"
   },
@@ -17,10 +17,16 @@
     "ciStatus": "passing",
     "pushedAt": "2027-01-01T15:27:06Z"
   },
+  "cameraFix": {
+    "name": "asus-camera-key-fix",
+    "latestTag": "v1.0.0",
+    "downloads": 4,
+    "license": "MIT"
+  },
   "activity": {
     "totalStars": 1,
     "publishedReleases": 5,
-    "commitsLast90d": 53,
+    "commitsLast90d": 54,
     "weeklyCommits": [
       0,
       0,
@@ -33,7 +39,7 @@
       0,
       0,
       17,
-      36
+      37
     ],
     "languages": [
       {
